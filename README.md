@@ -6,71 +6,77 @@
 ![Languages](https://img.shields.io/badge/i18n-DE%20%7C%20EN%20%7C%20FR%20%7C%20PL%20%7C%20RU-5856D6)
 ![Encryption](https://img.shields.io/badge/security-AES--256%20%26%20PBKDF2--SHA256-FF9500)
 
-Nativer macOS-**Build- und DMG-Installationspaket-Generator** (SwiftUI-GUI + vollwertiges Headless-Terminal-CLI in einer einzigen Binary). Er verwandelt ein `.xcodeproj`- oder `.xcworkspace`-Projekt vollautomatisch in ein signier-/prüfbares, optional **AES-256-verschlüsseltes `.dmg`-Image** – wahlweise im klassischen Drag-&-Drop-Modus oder mit einer **eigenständig kompilierten nativen macOS-Setup-App** (inklusive Willkommen, README, Lizenzakzeptanz, optionaler Produktaktivierung, Mac-Admin-Authentifizierung und Apple Liquid Glass ab macOS 26.0 mit Fallback ab macOS 13.0).
+Native macOS **build and DMG installer generator** (SwiftUI GUI + full headless terminal CLI in a single binary). It automatically turns an `.xcodeproj` or `.xcworkspace` project into a signable, notarizable, verifiable, and optionally **AES-256-encrypted `.dmg` image** — either in classic drag-and-drop mode or with a **standalone compiled native macOS setup app** (featuring Welcome, README, license acceptance, optional product activation, Mac admin authentication, automatic permission & minimum-macOS detection, and Apple Liquid Glass on macOS 26.0+ with fallback back to macOS 13.0).
+
+For a chronological summary of recent changes, see [UPDATE.md](./UPDATE.md).
 
 ---
 
-## Inhaltsverzeichnis
+## Table of Contents
 
 - [Features](#features)
-- [Voraussetzungen](#voraussetzungen)
-- [Schnellstart (GUI & Build)](#schnellstart-gui--build)
-- [Terminal / CLI-Referenz](#terminal--cli-referenz)
-- [Architektur & Pipeline](#architektur--pipeline)
-- [Projektstruktur](#projektstruktur)
-- [Sprachdatenbanken (5 Sprachen)](#sprachdatenbanken-5-sprachen)
-- [Sicherheitsarchitektur & Invarianten](#sicherheitsarchitektur--invarianten)
-- [AI-Agent-Referenz (Repository Contract)](#ai-agent-referenz-repository-contract)
-- [Autor, Kontakt & Urheberrecht](#autor-kontakt--urheberrecht)
+- [Requirements](#requirements)
+- [Quick Start (GUI & Build)](#quick-start-gui--build)
+- [Terminal / CLI Reference](#terminal--cli-reference)
+- [Architecture & Pipeline](#architecture--pipeline)
+- [Project Structure](#project-structure)
+- [Localization Databases (5 Languages)](#localization-databases-5-languages)
+- [Security Architecture & Invariants](#security-architecture--invariants)
+- [AI Agent Reference (Repository Contract)](#ai-agent-reference-repository-contract)
+- [Author, Contact & Copyright](#author-contact--copyright)
 
 ---
 
 ## Features
 
-| Bereich | Funktionsumfang |
+| Area | Capabilities |
 | :--- | :--- |
-| **GUI-Assistent (4 Schritte)** | Projekt wählen (Drag & Drop / `⌘O`) → Optionen & Live-Vorschau konfigurieren → 7-stufige Build-Pipeline mit Live-Log → Fertigstellung mit SHA-256 & Finder-Sprung. |
-| **Eigenständige Setup-App** | Kompiliert `<App> installieren.app` direkt ins DMG (Willkommen, README, optionale Lizenz, optionale Aktivierung, Fortschrittsbalken, „App jetzt öffnen“). |
-| **Apple Liquid Glass & Kompatibilität** | Automatisch aktiv ab `macOS 26.0` (`#available(macOS 26.0, *)`), sauberer Material-/Rahmen-Fallback auf `macOS 13.0–25.x`. Zielplattform wird dynamisch aus `LSMinimumSystemVersion` übernommen (Untergrenze `13.0`). |
-| **Mac-Admin-Authentifizierung** | Ein einziger nativer macOS-Systemdialog (Passwort / PIN / Touch ID) via `osascript ... with administrator privileges` unmittelbar vor dem Kopieren. Niemals eigene Passwortfelder in SwiftUI. |
-| **Produktaktivierung (optional)** | `XXXX-XXXX-XXXX-XXXX`-Generator (`SecRandomCopyBytes`), 32-Byte-Zufalls-Salt + **PBKDF2-HMAC-SHA256** (100.000 Iterationen), Constant-Time-Vergleich, keine Klartextschlüssel im DMG. Optionale verschlüsselte Quittung (`HKDF-SHA256` + `AES-256-GCM`, Modus `0600`). |
-| **DMG-Design & Layout** | Themen: *Minimal Hell*, *Minimal Dunkel*, *Dezentes Blau*, *Kein Hintergrund*. Formate: `UDZO` (zlib), `ULFO` (LZFSE), `UDBZ` (bzip2). Optionale Kombi-Variante (Setup-App + klassisches Drag & Drop). |
-| **Metadaten & Copyright** | Automatisches Auslesen aus Xcode (`NSHumanReadableCopyright`, `ORGANIZATIONNAME`, Version, Build, Bundle-ID). Schreibt erweiterte macOS-Attribute, versteckte `.metadata.plist`, optionale `INFO.txt` und Copyright-Fußzeile im Hintergrundbild. |
-| **Verschlüsselung & Integrität** | Optionale **AES-256-Verschlüsselung** (`hdiutil -stdinpass`), `hdiutil verify`, schreibgeschütztes Zielimage und optionale `.sha256`-Sidecar-Datei. |
-| **Mehrsprachigkeit (5 Sprachen)** | Deutsch (`de`), Englisch (`en`), Französisch (`fr`), Polnisch (`pl`), Russisch (`ru`) über `.xcstrings` und JSON-Handbuchdatenbanken; automatische macOS-Systemspracherkennung. |
-| **Terminal / CLI-Modus** | Headless-Steuerung in derselben Binary (`analyze`, `build`, `keygen`, `version`, `help`), inklusive `--json`-Ausgabe, `--no-layout` für CI/SSH und sicherer Passwortübergabe. |
-| **Integriertes Handbuch & About** | 8-kapiteliges Benutzerhandbuch in allen 5 Sprachen (inkl. Markdown-Export), About-Fenster (`.windowLevel(.floating)`) und direkter CLI-Befehl-Kopierbutton im Hilfe-Menü. |
+| **GUI Wizard (4 Steps)** | Select project (drag & drop / `⌘O`) → configure options with live preview (default `960×700`, minimum `840×620`, scrollable preview column) → 7-stage build pipeline with live filterable log → completion view with SHA-256 & Finder reveal. |
+| **Standalone Setup App** | Compiles `<App> installieren.app` as a **Universal Binary** (`arm64` + `x86_64` via `lipo`, with host fallback & SHA-256 cache) directly into the DMG (Welcome, README, optional license, optional activation, progress bar, "Open App Now"). |
+| **Auto-Detected Permissions** | Inspects built `.app` bundles (`NS*UsageDescription` + `codesign` entitlements), propagates usage descriptions into the setup app's `Info.plist`, applies safe POSIX permissions (`+x` / `u+rwX,go+rX`), registers with Launch Services (`lsregister -f`), and displays 1-click System Settings deep links without bypassing TCC/SIP. |
+| **Minimum macOS Version Check** | Automatically reads `LSMinimumSystemVersion` (falling back to `MACOSX_DEPLOYMENT_TARGET`). The setup binary stays compiled at `macOS 13.0` so older Macs can still launch it, see a clear compatibility warning, click **Open Software Update**, and cannot proceed with an incompatible install. |
+| **Apple Liquid Glass & Compatibility** | Automatically enabled on `macOS 26.0+` (`#available(macOS 26.0, *)`) with clean material/border fallbacks on `macOS 13.0–25.x`. |
+| **Mac Admin Authentication** | Single native macOS system prompt (Password / PIN / Touch ID) via `osascript ... with administrator privileges` right before copying. Never displays custom password fields in SwiftUI. |
+| **Product Activation (Optional)** | `XXXX-XXXX-XXXX-XXXX` key generator (`SecRandomCopyBytes`), 32-byte random salt + **PBKDF2-HMAC-SHA256** (100,000 iterations), constant-time comparison, no plaintext keys in the DMG. Optional encrypted local receipt (`HKDF-SHA256` + `AES-256-GCM`, mode `0600`). |
+| **DMG Design & Layout** | Themes: *Minimal Light*, *Minimal Dark*, *Subtle Blue*, *No Background*. Formats: `UDZO` (zlib), `ULFO` (LZFSE), `UDBZ` (bzip2). Optional combined mode (setup app + classic drag & drop). |
+| **Metadata & Copyright** | Automatically reads `NSHumanReadableCopyright`, `ORGANIZATIONNAME`, version, build number, and bundle ID from Xcode. Writes extended attributes, hidden `.metadata.plist`, optional `INFO.txt`, and subtle background copyright footer. |
+| **Package Signing, Encryption & Integrity** | Optional **Developer ID signing** of the setup app (hardened runtime, **without** `--deep`) and DMG, optional **Apple notarization & stapling** (`xcrun notarytool --keychain-profile`), **AES-256 encryption** (`hdiutil -stdinpass`), `hdiutil verify`, and `.sha256` sidecar (computed **after** signing/stapling). |
+| **Localization (5 Languages)** | German (`de`), English (`en`), French (`fr`), Polish (`pl`), and Russian (`ru`) via `.xcstrings` and JSON manuals; automatic macOS system language detection. |
+| **Terminal / CLI Mode** | Headless automation in the same binary (`analyze`, `build`, `keygen`, `identities`, `version`, `help`), including `--json` output, `--no-layout` for CI/SSH, `--debug` logging, and secure password/Keychain handling. |
+| **Built-in Manual & About** | 8-chapter user manual in all 5 languages (with Markdown export), floating About window (`.windowLevel(.floating)`), and one-click CLI path copy in the Help menu. |
 
 ---
 
-## Voraussetzungen
+## Requirements
 
-- **macOS** mit installiertem **Xcode** und **Command Line Tools**:
+- **macOS** with **Xcode** and **Command Line Tools** installed:
   - `/usr/bin/xcodebuild`
   - `/usr/bin/swiftc`
   - `/usr/bin/hdiutil`
-  - `/usr/bin/ditto` (von generierten Setup-Apps genutzt)
-  - `/usr/bin/osascript` (für optionales Finder-Layout und native Admin-Authentifizierung)
-- Ein gültiges macOS-Application-Scheme im zu verpackenden Zielprojekt.
-- Optional für Finder-Icon-Positionierung: Automatisierungs-Berechtigung unter *Systemeinstellungen → Datenschutz & Sicherheit → Automation → Finder*. (Ohne Berechtigung oder mit `--no-layout` entsteht dennoch ein gültiges DMG.)
+  - `/usr/bin/codesign`
+  - `/usr/bin/ditto` (used by generated setup apps)
+  - `/usr/bin/osascript` (used for optional Finder layout and native admin authentication)
+- A valid macOS application scheme in the target project.
+- Optional for Finder icon positioning: Automation permission under *System Settings → Privacy & Security → Automation → Finder*. (Without permission or with `--no-layout`, a valid DMG is still produced.)
+- Optional for notarization: a Keychain profile stored via `xcrun notarytool store-credentials`.
 
-**Aktuelle Projekt-Metadaten:**
-- Bundle-ID: `com.xeonios-studio.Installationsassistent`
-- Version / Build: `1.00` (`R0001`)
-- Host-Target im Projekt: `MACOSX_DEPLOYMENT_TARGET = 27.3` (generierte Setup-Apps unterstützen `macOS 13.0+`)
-- Sandbox: `ENABLE_APP_SANDBOX = NO` (erforderlich für `xcodebuild`, `swiftc`, `hdiutil` und Finder-Automation)
+**Current Project Metadata:**
+- Bundle ID: `com.xeonios-studio.Installationsassistent`
+- Version / Build: `1.04` (`R0004`)
+- Project Host Target: `MACOSX_DEPLOYMENT_TARGET = 27.3` (generated setup apps support `macOS 13.0+`)
+- App Sandbox: `ENABLE_APP_SANDBOX = NO` (required for `xcodebuild`, `swiftc`, `hdiutil`, and Finder automation)
 
 ---
 
-## Schnellstart (GUI & Build)
+## Quick Start (GUI & Build)
 
-### In Xcode bauen & starten
+### Build & Run in Xcode
 
-1. `Installationsassistent.xcodeproj` in Xcode öffnen.
-2. Scheme **`Installationsassistent`** auswählen.
+1. Open `Installationsassistent.xcodeproj` in Xcode.
+2. Select the **`Installationsassistent`** scheme.
 3. Build & Run (`⌘R`).
 
-### Per Kommandozeile bauen
+### Build from the Command Line
 
 ```sh
 xcodebuild \
@@ -81,125 +87,136 @@ xcodebuild \
   build
 ```
 
-Die fertige App liegt anschließend unter:
+The built app bundle is written to:
 `./build/Build/Products/Release/Installationsassistent.app`
 
-### Wichtige Tastaturkürzel (GUI)
+### Keyboard Shortcuts (GUI)
 
-| Shortcut | Aktion |
+| Shortcut | Action |
 | :--- | :--- |
-| `⌘O` | Xcode-Projekt oder Workspace öffnen |
-| `⌘↩` | Build & DMG erstellen (in den Optionen) |
-| `⌘?` | Benutzerhandbuch & Hilfe öffnen |
-| `⌘Q` | Installationsassistent beenden |
+| `⌘O` | Open an Xcode project or workspace |
+| `⌘↩` | Build & create DMG (in the Options step) |
+| `⌘?` | Open User Manual & Help |
+| `⌘Q` | Quit Installationsassistent |
 
 ---
 
-## Terminal / CLI-Referenz
+## Terminal / CLI Reference
 
-Dieselbe Binary fungiert als **GUI** (ohne CLI-Befehl) oder als **Headless-CLI** (bei expliziten Unterbefehlen/Flags). Es wird dabei kein AppKit-/WindowServer-Kontext gestartet (`Task` + `dispatchMain()`).
+The same binary runs as a **GUI** (no CLI command) or as a **headless CLI** (when explicit subcommands/flags are provided). No AppKit/WindowServer context is started in CLI mode (`Task` + `dispatchMain()`).
 
 ```sh
 CLI="/Applications/Installationsassistent.app/Contents/MacOS/Installationsassistent"
-# Tipp: Im GUI-Menü „Hilfe → CLI-Befehl kopieren“ liefert den exakten Pfad.
+# Tip: "Help → Copy CLI Command" in the GUI copies the exact binary path.
 ```
 
-### Unterbefehle
+### Subcommands
 
-| Befehl | Aliase | Beschreibung |
+| Command | Aliases | Description |
 | :--- | :--- | :--- |
-| `analyze <project> [--json]` | `--analyze` | Analysiert `.xcodeproj` / `.xcworkspace` und zeigt Schemes, Versionen, Bundle-IDs & Deployment-Targets. |
-| `build <project> [options]` | `--build`, `-p <project>` | Führt die komplette 7-stufige Build- & DMG-Pipeline headless aus. |
-| `keygen [--count N] [--json]` | `--generate-key` | Erzeugt `N` kryptografisch zufällige Produktschlüssel (`1–100`) im Format `XXXX-XXXX-XXXX-XXXX`. |
-| `version` | `--version`, `-v` | Gibt Name, Version, Build und Copyright aus. |
-| `help` | `--help`, `-h` | Zeigt die vollständige Hilfe im Terminal. |
+| `analyze <project> [--json]` | `--analyze` | Analyzes `.xcodeproj` / `.xcworkspace` and prints schemes, versions, bundle IDs, and deployment targets. |
+| `build <project> [options]` | `--build`, `-p <project>` | Runs the complete 7-stage build & DMG pipeline headlessly. |
+| `keygen [--count N] [--json]` | `--generate-key` | Generates `N` cryptographically random product keys (`1–100`) in `XXXX-XXXX-XXXX-XXXX` format. |
+| `identities [--json]` | — | Lists valid code-signing certificates from the macOS Keychain (`Developer ID Application` first). |
+| `version` | `--version`, `-v` | Prints app name, version, build number, and copyright. |
+| `help` | `--help`, `-h` | Displays complete terminal help. |
 
-### Exit-Codes
+### Exit Codes
 
-| Code | Bedeutung |
+| Code | Meaning |
 | :---: | :--- |
-| `0` | Erfolg |
-| `1` | Laufzeitfehler (Build, Analyse, `hdiutil`, Dateisystem) |
-| `2` | Nutzungs-/Validierungsfehler (fehlende Argumente, ungültiges Flag, fehlende AES-Passwortquelle) |
+| `0` | Success |
+| `1` | Runtime error (build, analysis, `hdiutil`, signing/notarization, filesystem) |
+| `2` | Usage/validation error (missing arguments, invalid flag, `--notarize-profile` without `--sign-identity`, missing AES-256 password source) |
 
-### Alle `build`-Optionen
+### All `build` Options
 
-#### Build & DMG-Ausgabe
-| Option | Standard | Beschreibung |
+#### Build & DMG Output
+| Option | Default | Description |
 | :--- | :--- | :--- |
-| `-p, --project <path>` | *(Pflicht)* | Pfad zu `.xcodeproj`, `.xcworkspace` oder Projektordner |
-| `-s, --scheme <name>` | Standard-Scheme | Zu bauendes Xcode-Scheme |
-| `-c, --configuration <name>` | `Release` | Build-Konfiguration (z. B. `Release`, `Debug`) |
-| `-o, --output-dir <path>` | `~/Desktop` | Zielverzeichnis für die `.dmg`-Datei |
-| `--name <filename>` | `<App>-<Version>` | Dateiname ohne `.dmg`-Endung |
-| `--volume-name <name>` | `<App>` | Name des gemounteten DMG-Volumes |
-| `--format <UDZO\|ULFO\|UDBZ>` | `UDZO` | Komprimierungsformat (`zlib`, `LZFSE`, `bzip2`) |
-| `--theme <light\|dark\|blue\|none>` | `light` | DMG-Hintergrund- & Setup-App-Design |
-| `--clean` | aus | Führt vor dem Build `clean` aus |
-| `--skip-codesign` | aus | Code-Signierung überspringen (für lokale Test-Builds) |
-| `--no-layout`, `--skip-finder-layout` | aus | Überspringt Finder-AppleScript (empfohlen für CI / SSH) |
+| `-p, --project <path>` | *(required)* | Path to `.xcodeproj`, `.xcworkspace`, or project directory |
+| `-s, --scheme <name>` | default scheme | Xcode scheme to build |
+| `-c, --configuration <name>` | `Release` | Build configuration (e.g., `Release`, `Debug`) |
+| `-o, --output-dir <path>` | `~/Desktop` | Destination folder for the `.dmg` file |
+| `--name <filename>` | `<App>-<Version>` | Output filename without `.dmg` extension |
+| `--volume-name <name>` | `<App>` | Mounted DMG volume name |
+| `--format <UDZO\|ULFO\|UDBZ>` | `UDZO` | Compression format (`zlib`, `LZFSE`, `bzip2`) |
+| `--theme <light\|dark\|blue\|none>` | `light` | DMG background & setup app theme |
+| `--clean` | off | Runs `clean` before building |
+| `--skip-codesign` | off | Skips code signing (local test builds) |
+| `--no-layout`, `--skip-finder-layout` | off | Skips Finder AppleScript (recommended for CI / SSH) |
 
-#### Setup-Assistent, Admin-Auth & Produktaktivierung
-| Option | Standard | Beschreibung |
+#### Setup Wizard, Admin Auth & Product Activation
+| Option | Default | Description |
 | :--- | :--- | :--- |
-| `--mode <wizard\|classic>` | `wizard` | Eigenständige Setup-App oder klassisches Drag & Drop |
-| `--include-classic-fallback` | aus | Stellt zusätzlich App + `/Applications`-Link ins DMG |
-| `--no-applications-link` | Link an | Verzichtet im `classic`-Modus auf `/Applications`-Symlink |
-| `--install-dir <path>` | `/Applications` | Zielverzeichnis der Installation |
-| `--no-launch-after-install` | an | Blendet „App jetzt öffnen“ nach Abschluss aus |
-| `--no-license` | an | Überspringt den Lizenzschritt |
-| `--license-title <text>` | lokalisiert | Eigener Titel für die Lizenzseite |
-| `--license-file <path>` | Standardtext | UTF-8-Datei mit Lizenzbedingungen (aktiviert Lizenzschritt) |
-| `--readme-file <path>` | Standardtext | UTF-8-Datei mit README-Inhalt |
-| `--welcome <text>` | Standardtext | Eigener Begrüßungstext |
-| `--admin-auth` / `--no-admin-auth` | `--admin-auth` | Nativer macOS-Admin-Dialog vor dem Kopieren |
-| `--activation` | aus | Aktiviert PBKDF2-HMAC-SHA256-Produktaktivierung |
-| `--activation-key <KEY>` | — | Fügt gültigen Produktschlüssel hinzu (wiederholbar) |
-| `--activation-keys-file <path>` | — | Liest Schlüssel zeilenweise aus UTF-8-Datei |
-| `--generate-activation-key` | aus | Erzeugt 1 Zufallsschlüssel (einmalig in Endausgabe/JSON) |
-| `--activation-hint <text>` | leer | Optionaler Hinweis unter dem Eingabefeld |
-| `--no-activation-receipt` | an | Speichert keine verschlüsselte `activation.enc`-Quittung |
+| `--mode <wizard\|classic>` | `wizard` | Standalone setup app or classic drag & drop |
+| `--include-classic-fallback` | off | Also places app + `/Applications` symlink in the DMG |
+| `--no-applications-link` | link on | Omits the `/Applications` symlink in `classic` mode |
+| `--install-dir <path>` | `/Applications` | Target installation directory |
+| `--no-launch-after-install` | on | Hides "Open App Now" on completion |
+| `--no-license` | on | Skips the license agreement step |
+| `--license-title <text>` | localized | Custom title for the license page |
+| `--license-file <path>` | default text | UTF-8 license file (enables license step) |
+| `--readme-file <path>` | default text | UTF-8 README content file |
+| `--welcome <text>` | default text | Custom welcome message |
+| `--admin-auth` / `--no-admin-auth` | `--admin-auth` | Native macOS admin prompt before copying |
+| `--activation` | off | Enables PBKDF2-HMAC-SHA256 product activation |
+| `--activation-key <KEY>` | — | Adds a valid product key (repeatable) |
+| `--activation-keys-file <path>` | — | Reads product keys line-by-line from a UTF-8 file |
+| `--generate-activation-key` | off | Generates 1 random key (printed once in summary/JSON) |
+| `--activation-hint <text>` | empty | Optional hint shown below the key input field |
+| `--no-activation-receipt` | on | Disables saving the encrypted `activation.enc` receipt |
 
-#### Metadaten, Sicherheit & Ausgabe
-| Option | Standard | Beschreibung |
+#### Metadata, Security & Output
+| Option | Default | Description |
 | :--- | :--- | :--- |
-| `--copyright <text>` | aus Projekt | Copyright-Hinweis |
-| `--author <text>` | aus Projekt | Herausgeber / Autor |
-| `--website <url>` | leer | Website-URL |
-| `--summary <text>` | leer | Beschreibung / Finder-Kommentar (`⌘I`) |
-| `--include-info-file` | aus | Legt sichtbare `INFO.txt` im DMG ab |
-| `--no-bg-copyright` | an | Blendet Copyright-Zeile im Hintergrundbild aus |
-| `--aes256` | aus | Aktiviert AES-256-Verschlüsselung |
-| `--aes-password-stdin` | — | Liest Passwort sicher aus `stdin` (erste Zeile) |
-| `--aes-password-env <VAR>` | — | Liest Passwort aus Umgebungsvariable `VAR` |
-| `--aes-password-prompt` | — | Verdeckte interaktive Abfrage (2× Eingabe via `termios`) |
-| `--no-verify` | an | Überspringt `hdiutil verify` |
-| `--sha256-file` | aus | Erzeugt `<name>.dmg.sha256`-Prüfsummendatei |
-| `-q, --quiet` | aus | Unterdrückt Fortschrittsausgaben |
-| `-V, --verbose` | aus | Gibt alle `xcodebuild`-/`hdiutil`-Befehle und Logs aus |
-| `--json` | aus | Strukturierte JSON-Antwort auf `stdout` (Logs auf `stderr`) |
-| `--no-color` | auto (TTY) | Deaktiviert ANSI-Farben (respektiert auch `NO_COLOR`) |
+| `--copyright <text>` | from project | Copyright notice |
+| `--author <text>` | from project | Publisher / author |
+| `--website <url>` | empty | Website URL |
+| `--summary <text>` | empty | Description / Finder comment (`⌘I`) |
+| `--include-info-file` | off | Places a visible `INFO.txt` inside the DMG |
+| `--no-bg-copyright` | on | Hides the copyright line on the DMG background |
+| `--aes256` | off | Enables AES-256 encryption |
+| `--aes-password-stdin` | — | Reads password securely from `stdin` (first line) |
+| `--aes-password-env <VAR>` | — | Reads password from environment variable `VAR` |
+| `--aes-password-prompt` | — | Hidden interactive prompt (2× entry via `termios`) |
+| `--no-verify` | on | Skips `hdiutil verify` |
+| `--sha256-file` | off | Writes `<name>.dmg.sha256` sidecar (after signing/stapling) |
+| `--sign-identity <IDENTITY>` | off | Signs the setup app (hardened runtime, without `--deep`) and DMG (`codesign`) |
+| `--notarize-profile <PROFILE>` | off | Notarizes & staples the DMG using a `notarytool` Keychain profile (requires `--sign-identity`) |
+| `-q, --quiet` | off | Suppresses progress output |
+| `-V, --verbose` | off | Prints all `xcodebuild`/`hdiutil` commands and logs |
+| `--debug` | off | Enables detailed debug logging (also persisted in `~/Library/Logs/Installationsassistent/debug.log`) |
+| `--json` | off | Structured JSON response on `stdout` (logs on `stderr`) |
+| `--no-color` | auto (TTY) | Disables ANSI colors (also respects `NO_COLOR`) |
 
-### Beispiele & JSON-Schemas
+### Examples & JSON Schemas
 
 ```sh
-# 1. Projekt analysieren (JSON)
+# 1. Analyze a project (JSON)
 "$CLI" analyze ./MyApp.xcodeproj --json
 
-# 2. Release-DMG für CI/SSH bauen (ohne Finder-Automation, mit SHA-256-Datei)
+# 2. Build a Release DMG for CI/SSH (no Finder automation, with SHA-256 sidecar)
 "$CLI" build ./MyApp.xcodeproj -c Release -o ./dist --no-layout --sha256-file --json
 
-# 3. AES-256-verschlüsseltes DMG (Passwort niemals als Argument übergeben!)
+# 3. Build an AES-256-encrypted DMG (never pass raw passwords as CLI arguments!)
 printf '%s\n' "$DMG_PASSWORD" | "$CLI" build ./MyApp.xcodeproj --aes-password-stdin --sha256-file
 
-# 4. Produktaktivierung mit generiertem Einmalschlüssel
+# 4. List signing certificates & build a signed, notarized DMG
+"$CLI" identities --json
+"$CLI" build ./MyApp.xcodeproj \
+  --sign-identity "Developer ID Application: Example Corp (TEAMID)" \
+  --notarize-profile "my-notary-profile" \
+  --no-layout --sha256-file --json
+
+# 5. Product activation with a generated one-time key
 "$CLI" build ./MyApp.xcodeproj --generate-activation-key --no-layout --json
 
-# 5. Zufällige Produktschlüssel erzeugen
+# 6. Generate random product keys
 "$CLI" keygen --count 3 --json
 ```
 
-**`analyze --json` Antwort:**
+**`analyze --json` response:**
 ```json
 {
   "configurations": ["Debug", "Release"],
@@ -222,7 +239,7 @@ printf '%s\n' "$DMG_PASSWORD" | "$CLI" build ./MyApp.xcodeproj --aes-password-st
 }
 ```
 
-**`build --json` Antwort:**
+**`build --json` response:**
 ```json
 {
   "appName": "MyApp",
@@ -233,12 +250,15 @@ printf '%s\n' "$DMG_PASSWORD" | "$CLI" build ./MyApp.xcodeproj --aes-password-st
   "durationSeconds": 18.42,
   "encryptedAES256": false,
   "fileSizeBytes": 12345678,
-  "fileSizeFormatted": "12,3 MB",
+  "fileSizeFormatted": "12.3 MB",
   "generatedActivationKey": null,
   "installMode": "wizard",
   "integrityVerified": true,
   "layoutApplied": false,
+  "notarized": false,
+  "packageSigned": false,
   "sha256": "e3b0c44298fc1c149afbf4c8996fb924...",
+  "signingIdentity": null,
   "success": true,
   "volumeName": "MyApp"
 }
@@ -246,154 +266,164 @@ printf '%s\n' "$DMG_PASSWORD" | "$CLI" build ./MyApp.xcodeproj --aes-password-st
 
 ---
 
-## Architektur & Pipeline
+## Architecture & Pipeline
 
-Sowohl die **GUI** (`InstallerViewModel`) als auch das **CLI** (`CLIRunner`) delegieren an dieselben `nonisolated`-Services. Es gibt **keine** duplizierte Build-Logik.
+Both the **GUI** (`InstallerViewModel`) and the **CLI** (`CLIRunner`) delegate to the exact same `nonisolated` services. There is **no** duplicated build logic.
 
 ```mermaid
 flowchart LR
-    A["AppEntryPoint (@main)"] -->|"keine CLI-Flags"| B["InstallationsassistentApp (SwiftUI GUI)"]
-    A -->|"CLI-Befehl / Flags"| C["CLIRunner (Headless / JSON)"]
+    A["AppEntryPoint (@main)"] -->|"no CLI flags"| B["InstallationsassistentApp (SwiftUI GUI)"]
+    A -->|"CLI command / flags"| C["CLIRunner (Headless / JSON)"]
     B --> D["PipelineCoordinator"]
     C --> D
     D --> E["1. XcodeBuilder"]
-    E --> F["2. App-Bundle prüfen"]
+    E --> F["2. AppRequirementsInspector (min macOS & permissions)"]
     F --> G["3. DMGCreator + SetupAppBuilder + DMGBackgroundRenderer"]
-    G --> H["4. Temp-DMG (UDRW)"]
-    H --> I["5. Finder-Layout (optional / --no-layout)"]
-    I --> J["6. hdiutil convert (optional AES-256)"]
-    J --> K["7. hdiutil verify + DMGMetadataWriter + SHA-256"]
+    G --> H["4. Temp DMG (UDRW)"]
+    H --> I["5. Finder Layout (optional / --no-layout)"]
+    I --> J["6. hdiutil convert (optional AES-256) + codesign"]
+    J --> K["7. notarytool / stapler + hdiutil verify + DMGMetadataWriter + SHA-256"]
 ```
 
 ---
 
-## Projektstruktur
+## Project Structure
 
 ```text
 .
 ├── Installationsassistent.xcodeproj/
-│   └── project.xcproj                  # Modernes Xcode-27-Projektformat (Synced Folder, kein project.pbxproj)
+│   └── project.xcproj                  # Modern Xcode 27 project format (synced folder, no project.pbxproj)
 ├── Installationsassistent/
-│   ├── InstallationsassistentApp.swift # @main AppEntryPoint (GUI vs. CLI) & SwiftUI-Scenes
-│   ├── ContentView.swift               # Einstieg der Hauptansicht
+│   ├── InstallationsassistentApp.swift # @main AppEntryPoint (GUI vs. CLI) & SwiftUI scenes
+│   ├── ContentView.swift               # Main view entry wrapper
 │   ├── Info.plist                      # CFBundleLocalizations: de, en, fr, pl, ru
-│   ├── Localizable.xcstrings           # Zentrale Sprachdatenbank (310 vollständige 5-Sprachen-Einträge)
-│   ├── InfoPlist.xcstrings             # Lokalisierte NSAppleEventsUsageDescription (5 Sprachen)
-│   ├── Assets.xcassets/                # AppIcon (16–1024 px) & Farb-/Asset-Ressourcen
+│   ├── Localizable.xcstrings           # Central string catalog (403 entries, all UI/log keys in 5 languages)
+│   ├── InfoPlist.xcstrings             # Localized NSAppleEventsUsageDescription (3 entries, 5 languages)
+│   ├── Assets.xcassets/                # AppIcon (16–1024 px) & color/asset resources
 │   ├── Resources/
-│   │   ├── Manual-de.json              # Benutzerhandbuch Deutsch (8 Kapitel)
-│   │   ├── Manual-en.json              # Benutzerhandbuch Englisch (8 Kapitel)
-│   │   ├── Manual-fr.json              # Benutzerhandbuch Französisch (8 Kapitel)
-│   │   ├── Manual-pl.json              # Benutzerhandbuch Polnisch (8 Kapitel)
-│   │   └── Manual-ru.json              # Benutzerhandbuch Russisch (8 Kapitel)
+│   │   ├── Manual-de.json              # German user manual (8 chapters)
+│   │   ├── Manual-en.json              # English user manual (8 chapters)
+│   │   ├── Manual-fr.json              # French user manual (8 chapters)
+│   │   ├── Manual-pl.json              # Polish user manual (8 chapters)
+│   │   └── Manual-ru.json              # Russian user manual (8 chapters)
 │   ├── Models/
 │   │   ├── BuildStep.swift             # PipelinePhase, StepStatus, PipelineStepState, AssistantStep
 │   │   ├── DMGConfiguration.swift      # DMGFormat, DMGBackgroundStyle, DMGConfiguration
-│   │   ├── DMGMetadata.swift           # Copyright, Herausgeber, Website, INFO.txt & .metadata.plist
-│   │   ├── DMGSecurityConfiguration.swift # AES-256-Optionen, Passwortstärke & stdinPasswordData
-│   │   ├── LogEntry.swift              # Strukturierte Pipeline-Logeinträge
-│   │   ├── SetupInstallerConfiguration.swift # Setup-App-Optionen, Aktivierung & Key-Generator
+│   │   ├── DMGMetadata.swift           # Copyright, publisher, website, INFO.txt & .metadata.plist
+│   │   ├── DMGSecurityConfiguration.swift # AES-256 options, password strength & stdinPasswordData
+│   │   ├── LogEntry.swift              # Structured pipeline log entries
+│   │   ├── SetupInstallerConfiguration.swift # Setup app options, activation & key generator
 │   │   └── XcodeProjectInfo.swift      # XcodeContainerKind, SchemeBuildMetadata, DMGBuildResult
 │   ├── Services/
-│   │   ├── CLIRunner.swift             # Headless-Terminal-Modus, Argument-Parser, JSON & termios-Prompt
-│   │   ├── DMGBackgroundRenderer.swift # CoreGraphics-Rendering des DMG-Hintergrundbilds
-│   │   ├── DMGCreator.swift            # Staging, UDRW-Erzeugung, Finder-Layout, Konvertierung & Verify
-│   │   ├── DMGMetadataWriter.swift     # Erweiterte Attribute (xattr) & Finder-Kommentare
-│   │   ├── PipelineCoordinator.swift   # 7-stufige Orchestrierung (GUI & CLI)
-│   │   ├── SetupAppBuilder.swift       # Kompiliert Setup-App, PBKDF2-Hashes & kopiert .lproj-DBs
-│   │   ├── SetupAppSourceTemplate.swift # SwiftUI-Quelltemplate der autonomen Setup-App (Liquid Glass + 13.0+)
-│   │   ├── ShellExecutor.swift         # Async Process-Wrapper (mit stdin-Unterstützung)
-│   │   ├── XcodeBuilder.swift          # xcodebuild-Wrapper
-│   │   └── XcodeProjectAnalyzer.swift  # xcodebuild -list/-showBuildSettings-Analyse
+│   │   ├── AppRequirementsInspector.swift # Auto-detects min macOS version, usage descriptions & entitlements
+│   │   ├── CLIRunner.swift             # Headless terminal mode, arg parser, JSON & termios prompt
+│   │   ├── CodeSigningService.swift    # Keychain identities, setup app/DMG signing (no --deep) & notarization
+│   │   ├── DebugLogger.swift           # Persistent async debug logger (mode 0600, 2 MB rotation, redaction)
+│   │   ├── DMGBackgroundRenderer.swift # CoreGraphics DMG background image renderer
+│   │   ├── DMGCreator.swift            # Staging, UDRW creation, Finder layout, conversion & verify
+│   │   ├── DMGMetadataWriter.swift     # Extended attributes (xattr) & Finder comments
+│   │   ├── PipelineCoordinator.swift   # 7-stage orchestration (GUI & CLI)
+│   │   ├── SetupAppBuilder.swift       # Universal-Binary setup app, SHA-256 cache, PBKDF2 hashes & .lproj DBs
+│   │   ├── SetupAppSourceTemplate.swift # Standalone SwiftUI setup app template (Liquid Glass + macOS 13.0+)
+│   │   ├── ShellExecutor.swift         # Async Process wrapper (stdin, UTF-8 byte buffer, synced pipes)
+│   │   ├── XcodeBuilder.swift          # xcodebuild wrapper
+│   │   └── XcodeProjectAnalyzer.swift  # xcodebuild -list/-showBuildSettings analyzer
 │   ├── Utilities/
-│   │   ├── AppInfo.swift               # App-Metadaten, HelpLanguage, HelpTopic & CLI-Pfad-Helper
-│   │   ├── AppLocalization.swift       # AppLanguage (de/en/fr/pl/ru) & L10n (.lproj-Lookup)
-│   │   ├── FileSizeFormatter.swift     # Byte-Formatierung & SHA-256-Berechnung
-│   │   └── UTType+Xcode.swift          # UTTypes für .xcodeproj / .xcworkspace
+│   │   ├── AppInfo.swift               # App metadata, HelpLanguage, HelpTopic & CLI path helper
+│   │   ├── AppLocalization.swift       # AppLanguage (de/en/fr/pl/ru) & L10n (.lproj lookup)
+│   │   ├── FileSizeFormatter.swift     # Byte formatting & SHA-256 calculation
+│   │   └── UTType+Xcode.swift          # UTTypes for .xcodeproj / .xcworkspace
 │   ├── ViewModels/
-│   │   └── InstallerViewModel.swift    # Zentraler GUI-Zustand & Pipeline-Anbindung
+│   │   └── InstallerViewModel.swift    # Central GUI state & pipeline integration
 │   └── Views/
-│       ├── MainView.swift              # 4-Schritte-Shell
-│       ├── AboutView.swift             # „Über“-Fenster (.windowLevel(.floating))
-│       ├── HelpWindowView.swift        # JSON-gestütztes 5-Sprachen-Handbuch + Markdown-Export
-│       ├── Components/                 # AppMenuCommands, LogDrawerView, SectionCard, StepIndicatorBar
+│       ├── MainView.swift              # 4-step shell with clipped step container & opaque-backed chrome
+│       ├── AboutView.swift             # Floating About window (.windowLevel(.floating))
+│       ├── HelpWindowView.swift        # JSON-backed 5-language manual + Markdown export
+│       ├── Components/                 # AppMenuCommands, LogDrawerView (filter, search, export), SectionCard (+ FlowRow), StepIndicatorBar
 │       └── Steps/                      # ProjectSelection, Configuration, DMGPreviewCard, SetupPreviewSheet, ProgressPipeline, Completion
-├── AGENTS.md                           # Kompakte Arbeitsregeln für AI-Coding-Agenten
-└── README.md                           # Diese Dokumentation
+├── AGENTS.md                           # Concise rules & invariants for AI coding agents
+├── UPDATE.md                           # Detailed changelog of recent updates (English)
+└── README.md                           # This documentation
 ```
 
 ---
 
-## Sprachdatenbanken (5 Sprachen)
+## Localization Databases (5 Languages)
 
-Alle Texte liegen zentral in Xcode-String-Catalogs und strukturierten JSON-Dateien – **keine** verstreuten Inline-Übersetzungen für `fr`, `pl` oder `ru`:
+All user-facing copy lives in Xcode String Catalogs and structured JSON files — **no** scattered inline translations for `fr`, `pl`, or `ru`:
 
-1. **`Localizable.xcstrings`**: `sourceLanguage: "en"`, **310 vollständige 5-Sprachen-Einträge** (`de`, `en`, `fr`, `pl`, `ru`) plus auto-extrahierte Format-/Markenschlüssel (z. B. `OK`, `SHA-256`, `.dmg`). Zugriff über `L10n.s(_:fallback:)`, `L10n.s(_:in:fallback:)`, `L10n.f(_:_:)` und Kompatibilitätshelfer `L10n.t(_:_:)`.
-2. **`InfoPlist.xcstrings`**: Lokalisierte System-Berechtigungsbeschreibung (`NSAppleEventsUsageDescription`) in allen 5 Sprachen.
-3. **`Resources/Manual-{de,en,fr,pl,ru}.json`**: Einheitliches Schema mit `language`, `title`, `subtitle` und `topics` (8 Kapitel: `gettingStarted`, `setupWizard`, `adminAndActivation`, `dmgAndLayout`, `metadata`, `security`, `shortcuts`, `troubleshooting`) sowie Blocktypen `step`, `bullet`, `keyValue`, `code`, `note`.
-4. **Eingebettete Setup-App-Sprachen**: [`SetupAppBuilder.copyLocalizationDatabases`](./Installationsassistent/Services/SetupAppBuilder.swift) kopiert alle kompilierten `.lproj/Localizable.strings` aus `Bundle.main` direkt in `<Setup>.app/Contents/Resources/`. `SetupL10n` in `SetupAppSourceTemplate.swift` löst sie zur Laufzeit automatisch nach macOS-Systemsprache auf.
+1. **`Localizable.xcstrings`**: `sourceLanguage: "en"`, **403 entries** (`de`, `en`, `fr`, `pl`, `ru`; all `L10n` keys translated across all 5 languages, alongside language-neutral tokens like `OK`, `SHA-256`, `.dmg`). Accessed via `L10n.s(_:fallback:)`, `L10n.s(_:in:fallback:)`, `L10n.f(_:_:)`, and compatibility helper `L10n.t(_:_:)`.
+2. **`InfoPlist.xcstrings`**: **3 entries** for localized system permission descriptions (`NSAppleEventsUsageDescription`) across all 5 languages.
+3. **`Resources/Manual-{de,en,fr,pl,ru}.json`**: Shared schema with `language`, `title`, `subtitle`, and `topics` (8 chapters: `gettingStarted`, `setupWizard`, `adminAndActivation`, `dmgAndLayout`, `metadata`, `security`, `shortcuts`, `troubleshooting`) plus block types `step`, `bullet`, `keyValue`, `code`, and `note`.
+4. **Embedded Setup App Localizations**: [`SetupAppBuilder.copyLocalizationDatabases`](./Installationsassistent/Services/SetupAppBuilder.swift) copies all compiled `.lproj/Localizable.strings` bundles from `Bundle.main` directly into `<Setup>.app/Contents/Resources/`. `SetupL10n` inside `SetupAppSourceTemplate.swift` resolves them automatically at runtime based on macOS system language.
 
 ---
 
-## Sicherheitsarchitektur & Invarianten
+## Security Architecture & Invariants
 
-| Invariante | Umsetzung |
+| Invariant | Implementation |
 | :--- | :--- |
-| **Kein macOS-Admin-Passwort in der App** | Authentifizierung erfolgt ausschließlich über den nativen macOS-Systemdialog (`osascript ... with administrator privileges`). |
-| **Kein AES-256-Passwort in CLI-Args / Logs** | GUI und CLI übergeben das Passwort null-terminiert über `stdin` (`hdiutil -stdinpass`). Im CLI stehen nur `--aes-password-stdin`, `--aes-password-env` und `--aes-password-prompt` (`termios`, Echo aus) bereit. |
-| **Keine Klartext-Produktschlüssel im DMG** | 32-Byte-Zufalls-Salt + PBKDF2-HMAC-SHA256 (100.000 Iterationen) + Constant-Time-Vergleich. Optionale lokale Quittung: HKDF-SHA256 + AES-256-GCM in `~/Library/Application Support/<BundleID>/activation.enc` (POSIX `0600`). |
-| **Integrität** | Schreibgeschütztes Ziel-DMG, `hdiutil verify` (Standard an) und optionale `.sha256`-Sidecar-Datei. |
-| **Fail-fast** | Im CLI wird eine fehlende AES-256-Passwortquelle sofort mit Exit-Code `2` abgelehnt, bevor `xcodebuild` gestartet wird. |
+| **No macOS Admin / Apple ID Password Fields** | Admin authentication uses only the native macOS dialog (`osascript ... with administrator privileges`). Notarization uses `xcrun notarytool --keychain-profile <profile>`. |
+| **No AES-256 Password in CLI Args / Logs** | GUI and CLI pass passwords null-terminated over `stdin` (`hdiutil -stdinpass`). CLI accepts only `--aes-password-stdin`, `--aes-password-env`, or `--aes-password-prompt` (`termios`, echo off). |
+| **No Plaintext Product Keys in DMG** | 32-byte random salt + PBKDF2-HMAC-SHA256 (100,000 iterations) + constant-time comparison. Optional local receipt: HKDF-SHA256 + AES-256-GCM in `~/Library/Application Support/<BundleID>/activation.enc` (POSIX `0600`). |
+| **No `--deep` Signing & No TCC/SIP Bypass** | `codesign` never uses `--deep` on the generated setup app (preserving embedded signed target apps). Detected permissions only apply safe POSIX bits (`+x`, `u+rwX,go+rX`), `lsregister -f`, and user-consent System Settings deep links — never modifying TCC databases or target app signatures. |
+| **Post-Signing Integrity & Checksums** | Final DMG `fileSize`, `sha256`, and `.sha256` sidecar are computed **after** optional DMG signing and notarization/stapling, followed by `hdiutil verify`. |
+| **Fail-Fast Validation** | Passing `--notarize-profile` without `--sign-identity`, invalid CLI flags, or `--aes256` without a password source exits immediately with code `2` before running `xcodebuild`. |
 
 ---
 
-## AI-Agent-Referenz (Repository Contract)
+## AI Agent Reference (Repository Contract)
 
 > This section is structured for autonomous AI coding agents working in this repository. See also [AGENTS.md](./AGENTS.md).
 
 ### Key Facts & Constraints
 - **Xcode Project Format**: `Installationsassistent.xcodeproj/project.xcproj` (modern JSON-with-comments synced folder format — **no `project.pbxproj`**). Files added under `Installationsassistent/` are automatically included in the target. Do **not** hand-edit `project.xcproj` unless strictly required.
-- **Actor Isolation**: `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` and `SWIFT_APPROACHABLE_CONCURRENCY = YES`. Mark all models, services, CLI types, and localization helpers that run outside the UI as `nonisolated` (and `Sendable` where passed across concurrency boundaries).
-- **String Catalog Symbols**: Keep `STRING_CATALOG_GENERATE_SYMBOLS = NO` in target build settings. All strings are accessed dynamically via `L10n` / `SetupL10n`, and several catalog keys collide if normalized into Swift symbols (e.g., `"Done"` vs `"Done!"`, `"Background"` vs `" & background"`).
-- **CLI Concurrency Rule**: Never block the main thread with a `DispatchSemaphore` in `AppEntryPoint.main()`. Always use `Task { let code = await CLIRunner.run(...); exit(code) }; dispatchMain()` so `MainActor.run` inside `SetupAppBuilder` executes without deadlocking.
-- **Optional Enum Disambiguation**: When assigning `.none` to `Optional<DMGBackgroundStyle>`, write `DMGBackgroundStyle.none` explicitly (otherwise Swift resolves `Optional.none` / `nil`).
+- **Actor Isolation**: `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` and `SWIFT_APPROACHABLE_CONCURRENCY = YES`. Mark all models, services, CLI types, and localization helpers outside the UI as `nonisolated` (and `Sendable` where passed across concurrency boundaries).
+- **String Catalog Symbols**: Keep `STRING_CATALOG_GENERATE_SYMBOLS = NO` in target build settings. All strings are accessed dynamically via `L10n` / `SetupL10n`, and several catalog keys collide if normalized into Swift symbols.
+- **CLI Concurrency Rule**: Never block the main thread with a `DispatchSemaphore` in `AppEntryPoint.main()`. Always use `Task { let code = await CLIRunner.run(...); DebugLogger.shared.flush(); exit(code) }; dispatchMain()` so `MainActor.run` inside `SetupAppBuilder` executes without deadlocking and async logs flush cleanly.
+- **Optional Enum Disambiguation**: When assigning `.none` to `Optional<DMGBackgroundStyle>`, write `DMGBackgroundStyle.none` explicitly.
 - **Localization Workflow**:
   1. Never hardcode single-language user-facing strings; use `L10n.s(...)` / `L10n.f(...)` (matching keys in `Installationsassistent/Localizable.xcstrings`).
-  2. Cast `Int32` values (such as `exitCode`) to `Int64(...)` when formatting `%lld` placeholders on arm64.
-  3. Update all **5 languages** (`de`, `en`, `fr`, `pl`, `ru`) in `Localizable.xcstrings` and/or `Resources/Manual-*.json` when adding strings.
+  2. Cast `Int32` values (such as `exitCode`) and integer counts to `Int64(...)` when formatting `%lld` placeholders.
+  3. Provide all **5 languages** (`de`, `en`, `fr`, `pl`, `ru`) in `Localizable.xcstrings` and/or `Resources/Manual-*.json` when adding strings.
 - **Generated Setup App (`SetupAppSourceTemplate.swift`)**:
   - Must remain compatible with **macOS 13.0+** (`#available(macOS 26.0, *)` guards all Liquid Glass APIs).
-  - Never use deprecated `onChange(of:perform:)` (use `Binding(get:set:)` or macOS 14+ two-arg form inside `#available`).
+  - Never raise the setup binary's compile target above `13.0` — enforce target app `minimumMacOSVersion` at runtime via `SetupSystemCheck.isCompatible`.
   - Keep `SetupL10n` safe when run standalone without `.lproj` files during `swiftc` smoke tests.
 
 ### Standard Verification Commands
 
 ```sh
-# 1. Build the Xcode target (expect 0 errors, 0 warnings)
+# 1. Build the Xcode target (expect 0 errors, 0 Swift warnings)
 xcodebuild -project Installationsassistent.xcodeproj -scheme Installationsassistent -configuration Debug build
 
 # 2. Verify CLI smoke tests
 BIN="<path-to>/Installationsassistent.app/Contents/MacOS/Installationsassistent"
 "$BIN" version
 "$BIN" --help
+"$BIN" identities --json
 "$BIN" keygen --count 3 --json
 "$BIN" analyze Installationsassistent.xcodeproj --json
+"$BIN" build Installationsassistent.xcodeproj --notarize-profile my-profile # expect EXIT=2
+"$BIN" analyze --invalid-option                                           # expect EXIT=2
+"$BIN" build Installationsassistent.xcodeproj --aes256 </dev/null         # expect EXIT=2
 
 # 3. Verify all 5 .lproj bundles & manuals exist inside the built app
 ls "<path-to>/Installationsassistent.app/Contents/Resources"
 
-# 4. Standalone compile test of SetupAppSourceTemplate.swift for macOS 13.0 & 26.0
-# Extract the template string literal and compile with:
-# swiftc -O -target arm64-apple-macosx13.0 -o /tmp/setup13 /tmp/main.swift
-# swiftc -O -target arm64-apple-macosx26.0 -o /tmp/setup26 /tmp/main.swift
+# 4. Standalone compile test of SetupAppSourceTemplate.swift for macOS 13.0 (arm64/x86_64) & 26.0
+# Extract the template string literal to /tmp/main.swift and compile with:
+# swiftc -O -target arm64-apple-macosx13.0 -o /tmp/setup_arm13 /tmp/main.swift
+# swiftc -O -target x86_64-apple-macosx13.0 -o /tmp/setup_x86_13 /tmp/main.swift
+# swiftc -O -target arm64-apple-macosx26.0 -o /tmp/setup_arm26 /tmp/main.swift
 ```
 
 ---
 
-## Autor, Kontakt & Urheberrecht
+## Author, Contact & Copyright
 
-- **Autor:** Kevin Schnell
-- **Kontakt:** [kevin_schnell@icloud.com](mailto:kevin_schnell@icloud.com)
+- **Author:** Kevin Schnell
+- **Contact:** [kevin_schnell@icloud.com](mailto:kevin_schnell@icloud.com)
 - **Copyright:** © 2026 Kevin Schnell
 
-> Hinweis: Dieses Repository enthält derzeit keine Open-Source-Lizenzdatei (`LICENSE`). Ohne ausdrückliche Lizenzvereinbarung bleiben alle Rechte beim Urheber vorbehalten.
+> Note: This repository does not currently include an open-source `LICENSE` file. All rights remain reserved by the author unless explicitly stated otherwise.
